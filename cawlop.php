@@ -14,7 +14,7 @@
 if (!defined('_PS_VERSION_')) {
     exit;
 }
-require_once 'vendor/autoload.php';
+require_once __DIR__ . '/vendor/autoload.php';
 
 use Monolog\Logger;
 use PrestaShop\ModuleLibServiceContainer\DependencyInjection\ServiceContainer;
@@ -42,7 +42,7 @@ class Cawlop extends PaymentModule
     {
         $this->name = 'cawlop';
         $this->author = 'Cawl Online Payments';
-        $this->version = '2.0.38';
+        $this->version = '2.0.39';
         $this->tab = 'payments_gateways';
         $this->module_key = '654d8af323df79f8975e7e0eec733d93';
         $this->currencies = true;
@@ -130,6 +130,35 @@ class Cawlop extends PaymentModule
     }
 
     /**
+     * Logs to the module log; falls back to the PrestaShop log when the
+     * module logger itself cannot be created (e.g. the service container failed).
+     *
+     * @param string $message
+     * @param Throwable $e
+     *
+     * @return void
+     */
+    private function logError($message, Throwable $e)
+    {
+        try {
+            $this->getLogger()->error($message, [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+        } catch (Throwable $loggerError) {
+            PrestaShopLogger::addLog(
+                sprintf('[cawlop] %s: %s', $message, $e->getMessage()),
+                3,
+                null,
+                'Module',
+                (int) $this->id,
+                true
+            );
+        }
+    }
+
+    /**
      * @param string $serviceName
      *
      * @return mixed
@@ -176,6 +205,7 @@ class Cawlop extends PaymentModule
 
         switch ($controller) {
             case 'order':
+                Media::addJsDef(['worldlineopModuleName' => $this->name]);
                 $this->context->controller->registerJavascript(
                     'worldineoc-js-sdk',
                     'https://payment.cawl-solutions.fr/hostedtokenization/js/client/tokenizer.min.js',
@@ -248,16 +278,16 @@ class Cawlop extends PaymentModule
         try {
             /** @var \WorldlineOP\PrestaShop\Presenter\PaymentOptionsPresenter $paymentOptionsPresenter */
             $paymentOptionsPresenter = $this->getService('cawlop.payment.presenter');
-        } catch (Exception $e) {
-            $this->getLogger()->error('Error while presenting payment options', ['message' => $e->getMessage()]);
+
+            /** @var PaymentOption[] $options */
+            $options = $paymentOptionsPresenter->present();
+
+            return $options;
+        } catch (Throwable $e) {
+            $this->logError('Error while presenting payment options', $e);
 
             return [];
         }
-
-        /** @var PaymentOption[] $options */
-        $options = $paymentOptionsPresenter->present();
-
-        return $options;
     }
 
     /**
@@ -265,6 +295,8 @@ class Cawlop extends PaymentModule
      */
     public function hookDisplayPaymentByBinaries()
     {
+        $this->context->smarty->assign('worldlineopModuleName', $this->name);
+
         return $this->context->smarty->fetch($this->getLocalPath() . '/views/templates/front/hookDisplayPaymentByBinaries.tpl');
     }
 

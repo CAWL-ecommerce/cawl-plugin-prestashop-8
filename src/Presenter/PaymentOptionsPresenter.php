@@ -139,7 +139,8 @@ class PaymentOptionsPresenter implements PresenterInterface
 
                 $paymentOption
                     ->setAction($this->context->link->getModuleLink($this->module->name, 'redirect', ['action' => 'redirectExternal', 'ajax' => true, 'productId' => $token->product_id, 'tokenId' => $token->id]))
-                    ->setCallToActionText(sprintf($this->module->l('Pay with my previously saved card %s', 'PaymentOptionsPresenter'), $token->card_number));
+                    ->setCallToActionText(sprintf($this->module->l('Pay with my previously saved card %s', 'PaymentOptionsPresenter'), $token->card_number))
+                    ->setModuleName($this->module->name . '-token-redirect-' . $token->id_worldlineop_token);
                 // @formatter:on
                 if (false !== realpath($logoPath)) {
                     $paymentOption->setLogo($this->module->getPathUri() . sprintf('views/img/payment_logos/%s.svg', $token->product_id));
@@ -243,7 +244,7 @@ class PaymentOptionsPresenter implements PresenterInterface
                     ->setCallToActionText(sprintf($this->module->l('Pay with my previously saved card %s', 'PaymentOptionsPresenter'), $token->card_number))
                     ->setAdditionalInformation($this->context->smarty->fetch('module:cawlop/views/templates/front/hostedTokenizationAdditionalInformation_1click.tpl'))
                     ->setBinary(true)
-                    ->setModuleName('worldlineop-token-htp-' . $token->id_worldlineop_token);
+                    ->setModuleName($this->module->name . '-token-htp-' . $token->id_worldlineop_token);
                 // @formatter:on
                 if (false !== realpath($logoPath)) {
                     $paymentOption->setLogo($this->module->getPathUri() . sprintf('views/img/payment_logos/%s.svg', $token->product_id));
@@ -308,7 +309,7 @@ class PaymentOptionsPresenter implements PresenterInterface
             ->setAdditionalInformation($this->context->smarty->fetch('module:cawlop/views/templates/front/hostedTokenizationAdditionalInformation.tpl'))
             ->setBinary(true)
             ->setLogo($this->module->getPathUri() . 'views/img/payment_logos/' . $this->settings->paymentMethodsSettings->iframeLogoFilename)
-            ->setModuleName('worldlineop-htp');
+            ->setModuleName($this->module->name . '-htp');
 
         return [$paymentOption];
     }
@@ -334,7 +335,8 @@ class PaymentOptionsPresenter implements PresenterInterface
                 ->setCallToActionText($this->resolveConfiguredCallToAction(
                     $this->settings->paymentMethodsSettings->redirectCallToAction,
                     $this->module->l('Pay with Cawl Online Payments', 'PaymentOptionsPresenter')
-                ));
+                ))
+                ->setModuleName($this->module->name . '-hc');
 
             return [$paymentOption];
         }
@@ -360,7 +362,8 @@ class PaymentOptionsPresenter implements PresenterInterface
             $paymentOption
                 ->setAction($this->context->link->getModuleLink($this->module->name, 'redirect', ['action' => 'redirectExternal', 'ajax' => true, 'productId' => $paymentMethod->productId]))
                 ->setLogo(sprintf($this->module->getPathUri() . 'views/img/payment_logos/%s.svg', $paymentMethod->productId))
-                ->setCallToActionText($this->getCallToActionText($paymentMethod));
+                ->setCallToActionText($this->getCallToActionText($paymentMethod))
+                ->setModuleName($this->module->name . '-redirect-' . $paymentMethod->productId);
             // @formatter:off
 
             $productId = $this->extractProductIdFromPaymentOption($paymentOption);

@@ -19,9 +19,9 @@ if (!defined('_PS_VERSION_')) {
  * Updates module from previous versions to the version 2.0.1
  * Modify database: Update base URLs in advanced settings
  */
-function upgrade_module_2_0_1()
+function upgrade_module_2_0_1($module)
 {
-    $previousShopContext = Shop::getContext();
+    $previousShopContext = cawlop_get_shop_context_2_0_1();
     Shop::setContext(Shop::CONTEXT_ALL);
 
     $sql = 'SELECT * FROM ' . _DB_PREFIX_ . 'configuration WHERE name = "CAWLOP_ADVANCED_SETTINGS"';
@@ -60,7 +60,71 @@ function upgrade_module_2_0_1()
         );
     }
 
-    Shop::setContext($previousShopContext);
+    cawlop_restore_shop_context_2_0_1($previousShopContext, $module);
 
     return true;
+}
+
+/**
+ * Captures the current shop context together with the shop and shop group IDs,
+ * so it can be fully restored after switching to Shop::CONTEXT_ALL.
+ *
+ * @return array
+ */
+function cawlop_get_shop_context_2_0_1()
+{
+    return [
+        'context' => Shop::getContext(),
+        'idShop' => Shop::getContextShopID(),
+        'idShopGroup' => Shop::getContextShopGroupID(),
+    ];
+}
+
+/**
+ * Restores a shop context captured by cawlop_get_shop_context_2_0_1().
+ * Shop::setContext(Shop::CONTEXT_SHOP) must never be called with a null ID: on PrestaShop 9
+ * it throws a TypeError from Shop::getGroupIdFromShopId().
+ *
+ * @param array $savedShopContext
+ * @param Module $module
+ *
+ * @return void
+ */
+function cawlop_restore_shop_context_2_0_1(array $savedShopContext, Module $module)
+{
+    $context = (int) $savedShopContext['context'];
+
+    if ($context === Shop::CONTEXT_ALL) {
+        Shop::setContext(Shop::CONTEXT_ALL);
+
+        return;
+    }
+
+    if ($context === Shop::CONTEXT_GROUP && !empty($savedShopContext['idShopGroup'])) {
+        Shop::setContext(Shop::CONTEXT_GROUP, (int) $savedShopContext['idShopGroup']);
+
+        return;
+    }
+
+    Shop::setContext(Shop::CONTEXT_SHOP, cawlop_resolve_shop_id_2_0_1($savedShopContext['idShop'], $module));
+}
+
+/**
+ * @param int|null $idShop
+ * @param Module $module
+ *
+ * @return int
+ */
+function cawlop_resolve_shop_id_2_0_1($idShop, Module $module)
+{
+    if (!empty($idShop)) {
+        return (int) $idShop;
+    }
+
+    $contextShop = $module->context->shop ?? null;
+    if (Validate::isLoadedObject($contextShop)) {
+        return (int) $contextShop->id;
+    }
+
+    return (int) Configuration::get('PS_SHOP_DEFAULT');
 }
